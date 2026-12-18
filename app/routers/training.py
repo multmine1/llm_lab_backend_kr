@@ -35,3 +35,15 @@ async def get_experiment_ids():
         "SELECT DISTINCT experiment_id FROM training_loss",
     )
     return [{"experiment_id": row[0]} for row in result.result_rows]
+
+@router.get("/experiments/{experiment_id}/stats")
+def loss_stats(experiment_id: str):
+    client = get_clickhouse_client()
+    try:
+        result = client.query("""
+            SELECT count(), avgOrNull(loss), minOrNull(loss), maxOrNull(loss)
+            FROM training_loss
+            WHERE experiment_id = %(id)s
+        """, parameters={"id": experiment_id})
+        count, mean, low, high = result.result_rows[0]
+        return {"count": count, "avg": mean, "min": low, "max": high}
