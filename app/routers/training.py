@@ -1,6 +1,7 @@
-from fastapi import APIRouter
-from app.models import LossRecord
-from app.database import get_clickhouse_client
+from fastapi import APIRouter, HTTPException
+from app.models import LossRecord, ValidationLoss
+from app.database import get_clickhouse_client, get_arango_db
+
 
 router = APIRouter(prefix="/training", tags=["Журнал функций потерь (ClickHouse)"])
 
@@ -47,3 +48,36 @@ def loss_stats(experiment_id: str):
         """, parameters={"id": experiment_id})
         count, mean, low, high = result.result_rows[0]
         return {"count": count, "avg": mean, "min": low, "max": high}
+    finally:
+        client.close()
+
+@router.post("/validation", status_code=201)
+def add_validation(record: ValidationLoss):
+    experiments = get_arango_db().collection("experiments")
+    if not experiments.has(record.experiment_id):
+        raise HTTPException(status_code=404, detail="Эксперимент не найден")
+
+    client = get_clickhouse_client()
+    try:
+        client.insert(
+            "validation_loss",
+            [[record.experiment_id, record.step, record.loss]],
+            column_names=["experiment_id", "step", "loss"],
+        )
+    finally:
+        client.close()
+    return {"status": "created"}
+
+
+@router.get("/experiments/{experiment_id}/validation")
+def read_validation(experiment_id: str):
+    client = get_clickhouse_client()
+    try:
+        result = client.query("""
+            SELECT step, loss FROM validation_loss
+            WHERE experiment_id = %(id)s
+            ORDER BY step, created_at
+        """, parameters={"id": experiment_id})
+        return [{"step": step, "loss": loss} for step, loss in result.result_rows]
+    finally:
+        client.close()

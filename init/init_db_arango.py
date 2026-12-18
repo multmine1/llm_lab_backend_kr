@@ -44,6 +44,10 @@ def init_arangodb() -> bool:
             print("Создана edge-коллекция forked_from")
         except CollectionCreateError as e:
             return False
+
+    if not db.has_collection("datasets"):
+        db.create_collection("datasets")
+        
     return True
 
 

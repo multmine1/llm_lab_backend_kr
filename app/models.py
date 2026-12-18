@@ -22,3 +22,13 @@ class Experiment(BaseModel):
         description="Гиперпараметры эксперимента (структура зависит от типа)",
         examples=[{"learning_rate": 0.0001, "epochs": 3, "batch_size": 16}],
     )
+
+class ValidationLoss(BaseModel):
+    experiment_id: str = Field(pattern=r"^[a-zA-Z0-9_:-]{1,254}$")
+    step: int = Field(ge=0, le=4294967295)
+    loss: float = Field(ge=0, allow_inf_nan=False)
+
+
+class Dataset(BaseModel):
+    name: str = Field(min_length=1, max_length=128)
+    rows: int = Field(ge=0)
